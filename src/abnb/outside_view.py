@@ -16,10 +16,11 @@ should cut it.
 The FX slope b is NOT estimated from the 16 surprises: FX moves after guidance are small
 (+/-4%) and the free estimate is noise (90% interval about -0.2 to +0.5). Instead b is
 BORROWED from a better-identified source: the FX effect Airbnb reports every quarter (revenue
-growth minus ex-FX growth) regressed on the Y/Y move in the same basket gives the revenue
-pass-through, b = 0.28 (se 0.04). Both are effects of USD moves on reported revenue, so the
-same elasticity applies. Its uncertainty is carried into the prior. The free-b fit is shown
-as an alternative.
+growth minus ex-FX growth), regressed on the Y/Y basket move as a distributed lag. Its
+contemporaneous coefficient b0 = 0.16 (se 0.09) is the sensitivity of the CURRENT quarter to
+a move within it; the lagged term (0.17) reflects hedging that delays the rest. A single-term
+fit (0.28) would overstate the within-quarter effect. The uncertainty in b0 is carried into
+the prior. The free-b fit and the 0.28 slope are shown as alternatives.
 Student-t errors: with n = 16, one unusual quarter should not dominate the fit. The df is FIXED
 at 4 by assumption (it cannot be estimated from 16 points). Uncertainty in a and sigma comes
 from a residual bootstrap.
@@ -91,22 +92,30 @@ class TFit:
 
 
 def pass_through(measure: str = "basket") -> dict:
-    """Revenue FX pass-through: reported FX effect on Y/Y revenue growth vs Y/Y basket move.
+    """Revenue FX pass-through, as a distributed lag (Q1'24-Q3'26, through the origin):
 
+        fx_effect_t = b0 * fx_yoy_t + b1 * fx_yoy_{t-1} + e
     fx_effect_t = log(1 + reported growth) - log(1 + reported ex-FX growth)   (kpis.growth)
     fx_yoy_t    = Y/Y change in the quarterly-average log basket.
-    Newey-West (2 lags) standard errors: overlapping Y/Y windows.
+
+    The lag term captures Airbnb's hedging program, which delays the effect of currency moves.
+    For a move AFTER guidance, within the same quarter, the relevant sensitivity is b0. No
+    intercept: with no currency move there should be no FX effect. Also reported: the single-
+    term fit (b = 0.28), used before this distinction was made.
     """
     import statsmodels.api as sm
 
     from . import kpis
     ix = fx.index(measure)
     q = ix.groupby(ix.index.to_period("Q")).mean()
-    d = pd.DataFrame({"fx_effect": kpis.growth()["fx"], "fx_yoy": q.diff(4)}).dropna()
-    r = sm.OLS(d["fx_effect"], sm.add_constant(d["fx_yoy"])).fit(cov_type="HAC",
-                                                                   cov_kwds={"maxlags": 2})
-    return {"b": float(r.params["fx_yoy"]), "se": float(r.bse["fx_yoy"]), "r2": float(r.rsquared),
-            "n": len(d), "data": d}
+    y = q.diff(4)
+    d = pd.DataFrame({"fx_effect": kpis.growth()["fx"], "x0": y, "x1": y.shift(1)}).dropna()
+    lag = sm.OLS(d["fx_effect"], d[["x0", "x1"]]).fit()
+    one = sm.OLS(d["fx_effect"], d[["x0"]]).fit()
+    return {"b": float(lag.params["x0"]), "se": float(lag.bse["x0"]),
+            "b1": float(lag.params["x1"]), "b1_se": float(lag.bse["x1"]),
+            "rmse": float(np.sqrt(lag.mse_resid)), "single_b": float(one.params["x0"]),
+            "single_se": float(one.bse["x0"]), "r2": float(lag.rsquared), "n": len(d), "data": d}
 
 
 def fit_t(y: np.ndarray, x: np.ndarray, df: float = T_DF, n_boot: int = 2000, seed: int = 7,
@@ -172,15 +181,17 @@ def fx_move_q4_26(measure: str = "basket", asof=None, n: int = 100_000, seed: in
 
 
 def q4_26_prior(measure: str = "basket", n: int = 200_000, seed: int = 20261105,
-                borrow_b: bool = True) -> dict:
+                borrow_b: str = "b0") -> dict:
     """Prior draws of Q4'26 revenue ($mm) from the outside view, conditional on FX.
 
-    borrow_b=True (base): FX slope from the reported pass-through; False: estimated freely.
+    borrow_b: "b0" (base) within-quarter pass-through; "single" the one-term 0.28 slope;
+    "free" estimated from the 16 surprises.
     """
     h = history(measure)
     pt = pass_through(measure)
-    fit = fit_t(h["s_mid"].to_numpy(), h["fx"].to_numpy(),
-                fixed_b=(pt["b"], pt["se"]) if borrow_b else None)
+    fixed = {"b0": (pt["b"], pt["se"]), "single": (pt["single_b"], pt["single_se"]),
+             "free": None}[borrow_b]
+    fit = fit_t(h["s_mid"].to_numpy(), h["fx"].to_numpy(), fixed_b=fixed)
     fxq = fx_move_q4_26(measure, n=n)
     rng = np.random.default_rng(seed)
     s = fit.predict_draws(fxq["draws"], n, rng)

@@ -258,7 +258,7 @@ def outside_view(h: pd.DataFrame, fit_borrow, fit_free, prior: dict):
     xs = np.linspace(min(h["fx"].min(), prior["fx"]["draws"].mean()) - 0.005, h["fx"].max() + 0.005, 50)
     ax.plot(xs, fit_borrow.a + fit_borrow.b * xs, color=C["blue"], lw=1.8)
     ax.plot(xs, fit_free.a + fit_free.b * xs, color=C["ink2"], lw=1.2, ls="--")
-    ax.text(xs[-1], fit_borrow.a + fit_borrow.b * xs[-1], f" slope {fit_borrow.b:.2f}\n (pass-through)",
+    ax.text(xs[-1], fit_borrow.a + fit_borrow.b * xs[-1], f" slope {fit_borrow.b:.2f}\n (within-quarter\n pass-through)",
             fontsize=7.5, va="bottom", color=C["ink"])
     ax.text(xs[-1], fit_free.a + fit_free.b * xs[-1], f" slope {fit_free.b:.2f} (free fit)", fontsize=7.5,
             va="top", color=C["ink2"])
@@ -289,3 +289,37 @@ def outside_view(h: pd.DataFrame, fit_borrow, fit_free, prior: dict):
     ax2.set_xlabel("Q4'26 revenue ($mm)")
     ax2.set_title("Outside-view prior for Q4'26 revenue", pad=10)
     return save(fig, "fig_q4_outside_view")
+
+
+def checkin_lag(o: pd.DataFrame, rm: pd.DataFrame, scen: pd.DataFrame, guide: pd.Series):
+    """Step 3 highlight: out-of-sample test of the check-in lag, and Q4'26 lag scenarios."""
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(12, 4), gridspec_kw={"width_ratios": [1.2, 1]})
+    fig.subplots_adjust(wspace=0.85)
+    x = np.arange(len(o))
+    series = [("actual", "Actual", C["ink"], "-", 2.2),
+              ("lag1", f"Check-in lag model (RMSE {rm.loc['lag1', 'rmse']:.1%})", C["orange"], "-", 1.8),
+              ("no_lag", f"No lag (RMSE {rm.loc['no_lag', 'rmse']:.1%})", C["ink2"], ":", 1.4),
+              ("outside_view", f"Guidance mid + avg beat (RMSE {rm.loc['outside_view', 'rmse']:.1%})",
+               C["blue"], "-", 1.8)]
+    for col, label, color, ls, lw in series:
+        ax.plot(x, np.expm1(o[col]), color=color, ls=ls, lw=lw, label=label, marker="o", ms=3.5)
+    ax.set_xticks(x, o.index)
+    _pct(ax)
+    ax.set_ylabel("Revenue Y/Y growth")
+    ax.legend(fontsize=7.5, loc="upper left")
+    ax.set_title("Out of sample, guidance beats the lag model", pad=10)
+
+    y = np.arange(len(scen))[::-1]
+    ax2.barh(y, scen["revenue_mm"], color=C["orange"], height=0.55)
+    for yi, (lbl, r) in zip(y, scen.iterrows()):
+        ax2.text(r["revenue_mm"] + 3, yi, f"${r['revenue_mm']:,.0f}mm", va="center", fontsize=8)
+    ax2.set_yticks(y, scen.index, fontsize=8)
+    lo = scen["revenue_mm"].min() - 60
+    ax2.set_xlim(lo, max(scen["revenue_mm"].max(), guide["guide_high_mm"]) + 45)
+    ax2.axvspan(guide["guide_low_mm"], guide["guide_high_mm"], color=C["grid"], alpha=0.8, zorder=0)
+    ax2.axvline(guide["guide_high_mm"], color=C["ink"], lw=1.2)
+    ax2.text(guide["guide_high_mm"], len(scen) - 0.6, " guidance\n high end", fontsize=7.5, va="center")
+    ax2.grid(axis="y", visible=False)
+    ax2.set_xlabel("Q4'26 revenue, driver base case ($mm)")
+    ax2.set_title("How much Q3'26 GBV (+21%) can lift Q4", pad=10)
+    return save(fig, "fig_q4_checkin_lag")

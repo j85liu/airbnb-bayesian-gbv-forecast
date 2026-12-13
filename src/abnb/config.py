@@ -147,3 +147,37 @@ TORNADO_RANGES = {
     "q4_26_revenue_mean_mm": (3_220.0, 3_280.0),
     "panel_drift_process_sd": (0.0075, 0.03),
 }
+
+
+@dataclass
+class QuarterlyAssumptions:
+    """Assumptions for the quarterly (Q4'26-Q4'27) forecast. Each is a choice, not a fact."""
+
+    # --- Q4'26 consensus: REQUIRED, user-verified input -------------------------------------
+    # No dated free post-guidance consensus was found (see data/guidance.csv). Leave as None
+    # until verified; P(> consensus) is then not reported.
+    q4_26_consensus_mm: float | None = None
+    q4_26_consensus_candidates: tuple = (3_160.0, 3_226.0)  # pre-guidance; early-Dec page
+
+    # --- Nights booked: Y/Y growth reverts to a target as an AR(1) -----------------------
+    # g_{t+1} = target + phi (g_t - target). target 9% = 2024-25 average nights growth;
+    # phi 0.85/quarter halves the gap in ~4 quarters.
+    nights_target: float = 0.09
+    nights_phi: float = 0.85
+    # Q3'26 nights +16% included ~3pp from Reserve Now Pay Later (press coverage of the Q3
+    # letter). Treated as a one-off pull-forward: removed before the AR(1) starts and NOT
+    # carried forward. Alternative (it persists) is in the sensitivity.
+    rnpl_boost_q3_26: float = 0.03
+    rnpl_persists: bool = False
+
+    # --- FX effect on Y/Y growth --------------------------------------------------------
+    # Q4'26: the company guided ~+2pp FX tailwind at Nov 5 rates (after hedges). It is adjusted
+    # by the within-quarter sensitivity (b0 of the distributed-lag pass-through) times the
+    # basket move since Nov 5. 2027: distributed-lag model at today's spot rate.
+    q4_26_fx_guided: float = 0.02
+    fx_2027_extra_sd: float = 0.01  # unobserved hedge gains/losses, per quarter
+
+    # --- Check-in lag (revenue recognised at check-in) --------------------------------
+    # Revenue Y/Y growth = c + w * GBV growth(t-1) + (1 - w) * GBV growth(t). w is fitted
+    # (base); None = use the fit. Scenarios 0 / 0.5 and the two-lag fit are shown.
+    checkin_w: float | None = None

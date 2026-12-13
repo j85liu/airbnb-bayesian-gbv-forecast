@@ -8,9 +8,10 @@ import json
 import numpy as np
 import pandas as pd
 
+from abnb import drivers as dr
 from abnb import outside_view as ov
 from abnb import plots
-from abnb.config import OUTPUTS
+from abnb.config import OUTPUTS, QuarterlyAssumptions
 
 OUT = OUTPUTS / "q4"
 
@@ -22,13 +23,15 @@ def step2_outside_view(res: dict) -> dict:
     br = ov.beat_rates(h)
     br.to_csv(OUT / "outside_view_beat_rates.csv")
     ss = ov.surprise_stats(h)
-    base = ov.q4_26_prior("basket", borrow_b=True)
+    base = ov.q4_26_prior("basket", borrow_b="b0")
     variants = {}
+    labels = {"b0": "b = within-quarter pass-through (base)", "single": "b = single-term pass-through",
+              "free": "b fitted freely"}
     for meas in ("basket", "eur"):
-        for borrow in (True, False):
-            p = base if (meas, borrow) == ("basket", True) else ov.q4_26_prior(meas, borrow_b=borrow)
+        for borrow in ("b0", "single", "free"):
+            p = base if (meas, borrow) == ("basket", "b0") else ov.q4_26_prior(meas, borrow_b=borrow)
             r = p["revenue"]
-            variants[f"{meas}, {'b from pass-through' if borrow else 'b fitted freely'}"] = {
+            variants[f"{meas}, {labels[borrow]}"] = {
                 "b": p["fit"].b, "a": p["fit"].a, "sigma": p["fit"].sigma,
                 "fx_move_mean": float(p["fx"]["draws"].mean()),
                 "p10": np.percentile(r, 10), "p50": np.percentile(r, 50), "p90": np.percentile(r, 90),
@@ -42,24 +45,61 @@ def step2_outside_view(res: dict) -> dict:
     res["step2_outside_view"] = {
         "beat_rates": br.round(4).to_dict(orient="index"),
         "surprise_stats": ss.round(5).to_dict(orient="index"),
-        "fx_pass_through": {k: pt[k] for k in ("b", "se", "r2", "n")},
+        "fx_pass_through": {k: pt[k] for k in ("b", "se", "b1", "b1_se", "single_b", "single_se",
+                                                "rmse", "n")},
         "q4_26_fx": {k: v for k, v in base["fx"].items() if k != "draws"},
         "prior_variants": var.round(4).to_dict(orient="index"),
     }
     print(h[["guide_mid_mm", "guide_high_mm", "actual_mm", "s_mid", "s_high", "fx"]].round(4).to_string())
     print(br.round(3).to_string())
     print(ss.round(4).to_string())
-    print(f"pass-through b={pt['b']:.3f} se={pt['se']:.3f} R2={pt['r2']:.2f} n={pt['n']}")
+    print(f"pass-through b0={pt['b']:.3f} (se {pt['se']:.3f}) b1={pt['b1']:.3f} (se {pt['b1_se']:.3f}); "
+          f"single-term {pt['single_b']:.3f}; n={pt['n']}")
     print("Q4'26 FX:", {k: (round(v, 4) if isinstance(v, float) else v)
                        for k, v in res["step2_outside_view"]["q4_26_fx"].items()})
     print(var.round(4).to_string())
     return base
 
 
+def step3_drivers(res: dict, qa: QuarterlyAssumptions) -> dr.BaseCase:
+    # 3a. Check-in lag (highlighted): fit, out-of-sample test, Q4'26 scenarios.
+    o = dr.lag_oos()
+    rm = dr.lag_oos_rmse(o)
+    o.to_csv(OUT / "checkin_lag_oos.csv")
+    rm.to_csv(OUT / "checkin_lag_oos_rmse.csv")
+    scen = dr.q4_lag_scenarios(qa)
+    scen.to_csv(OUT / "checkin_lag_q4_scenarios.csv")
+    w2, c2 = dr.fit_lag2(dr.lag_frame())
+    plots.checkin_lag(o, rm, scen, ov.guidance().loc["Q4'26"])
+    # 3b. Driver base case per quarter.
+    b = dr.base_case(qa)
+    b.table.to_csv(OUT / "driver_base_case.csv")
+    b.fx.to_csv(OUT / "fx_path.csv")
+    res["step3_drivers"] = {
+        "checkin_lag": {"w": b.w, "c": b.c, "two_lag_weights": w2.tolist(), "two_lag_c": c2,
+                        "oos_rmse": rm.round(5).to_dict(orient="index"),
+                        "q4_scenarios": scen.round(4).to_dict(orient="index"), **scen.attrs},
+        "fx": {"asof": b.fx.attrs["asof"], "q4_move_since_guidance": b.fx.attrs["move_q4"],
+               "path": b.fx[["basket_yoy", "model_effect", "fx_effect"]].round(5).to_dict(orient="index")},
+        "adr": b.adr_info,
+        "nights_start_ex_rnpl": float(dr.nights_path(qa).attrs["start_ex_rnpl"]),
+        "base_case": b.table.round(5).to_dict(orient="index"),
+    }
+    pd.set_option("display.width", 200)
+    print(o.round(4).to_string()); print(rm.round(4).to_string())
+    print(f"w = {b.w:.3f}, c = {b.c:.4f}; two-lag weights {np.round(w2, 2)}")
+    print(scen.round(4).to_string())
+    print(b.fx.round(4).to_string())
+    print(b.table.round(4).T.to_string())
+    return b
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     res = {}
+    qa = QuarterlyAssumptions()
     step2_outside_view(res)
+    step3_drivers(res, qa)
     (OUT / "results.json").write_text(json.dumps(res, indent=2, default=float))
 
 
