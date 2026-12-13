@@ -1,0 +1,205 @@
+"""Charts (static PNGs for the README and summary). One style for every figure."""
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from .config import FIGURES  # noqa: E402
+
+# Validated categorical order (blue, orange, aqua, ...); grays for reference lines.
+C = {"blue": "#257de0", "orange": "#f47230", "aqua": "#00b894", "violet": "#6a4ce2",
+     "ink": "#191919", "ink2": "#666666", "grid": "#e6e6e6"}
+
+plt.rcParams.update({
+    "figure.dpi": 150, "savefig.dpi": 150, "savefig.bbox": "tight",
+    "font.size": 9.5, "axes.titlesize": 11, "axes.titleweight": "bold", "axes.titlelocation": "left",
+    "axes.edgecolor": C["ink2"], "axes.labelcolor": C["ink2"], "xtick.color": C["ink2"],
+    "ytick.color": C["ink2"], "axes.spines.top": False, "axes.spines.right": False,
+    "axes.grid": True, "grid.color": C["grid"], "grid.linewidth": 0.8, "axes.axisbelow": True,
+    "lines.linewidth": 2, "legend.frameon": False,
+})
+
+
+def _qlabels(idx):
+    return [f"Q{p.quarter}'{str(p.year)[2:]}" for p in idx]
+
+
+def _pct(ax, axis="y", decimals=0):
+    fmt = matplotlib.ticker.PercentFormatter(1.0, decimals=decimals)
+    (ax.yaxis if axis == "y" else ax.xaxis).set_major_formatter(fmt)
+
+
+def _end_label(ax, x, y, text, color, dy=0):
+    ax.annotate(text, (x, y), xytext=(6, dy), textcoords="offset points", va="center",
+                fontsize=9, color=C["ink"])
+    ax.plot([x], [y], "o", ms=5, color=color, mec="white", mew=1.5)
+
+
+def save(fig, name):
+    FIGURES.mkdir(parents=True, exist_ok=True)
+    path = FIGURES / f"{name}.png"
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
+def naive_vs_reported(f: pd.DataFrame, corrected: bool = False):
+    """Fig 1: panel Y/Y growth vs reported growth (the core problem)."""
+    d = f.loc["2023Q1":]
+    x = np.arange(len(d))
+    fig, ax = plt.subplots(figsize=(7.5, 4))
+    series = [("panel_raw", "Review panel, raw (11 cities)", C["orange"], 0),
+              ("revenue_x", "Revenue ex-FX (reported)", C["blue"], 7),
+              ("nights", "Nights booked (reported)", C["aqua"], -7)]
+    if corrected:
+        series.insert(1, ("panel", "Review panel, survivorship-corrected", C["violet"], 0))
+    for col, label, color, dy in series:
+        y = np.exp(d[col]) - 1
+        ax.plot(x, y, color=color)
+        last = y.last_valid_index()
+        _end_label(ax, x[d.index.get_loc(last)], y[last], label, color, dy)
+    ax.set_xticks(x[::2], _qlabels(d.index)[::2])
+    _pct(ax)
+    ax.set_ylim(bottom=0)
+    ax.set_xlim(-0.5, len(d) + 4.5)
+    ax.set_title("The raw review panel grows 2-3x faster than Airbnb", pad=10)
+    ax.set_ylabel("Y/Y growth")
+    ax.text(0, -0.17, "Quarterly Y/Y growth. Panel: Inside Airbnb reviews, 11 cities ex-NYC, Sep 2026 "
+            "snapshots; Q3'26 omitted (incomplete).", transform=ax.transAxes, fontsize=8, color=C["ink2"])
+    return save(fig, "fig1_panel_vs_reported" + ("_corrected" if corrected else ""))
+
+
+def cohorts(cq: pd.DataFrame):
+    """Fig 2: quarterly reviews stacked by listing cohort (year of first review)."""
+    p = cq.pivot_table(index="quarter", columns="cohort", values="reviews", aggfunc="sum").fillna(0)
+    p = p.loc["2016-01-01":"2026-06-30"]
+    # Group old cohorts to keep the stack readable; sequential blue, old = dark.
+    groups = {"<=2016": [c for c in p.columns if c <= 2016]}
+    groups.update({str(c): [c] for c in p.columns if c > 2016})
+    g = pd.DataFrame({k: p[v].sum(axis=1) for k, v in groups.items()})
+    cmap = matplotlib.colormaps["Blues"]
+    colors = [cmap(0.95 - 0.7 * i / (g.shape[1] - 1)) for i in range(g.shape[1])]
+    fig, ax = plt.subplots(figsize=(7.5, 4))
+    ax.stackplot(g.index, (g / 1e3).T.values, colors=colors, edgecolor="white", linewidth=0.4)
+    ax.set_title("Each year's reviews come mostly from listings that are new that year", pad=10)
+    ax.set_ylabel("Reviews per quarter (thousands)")
+    handles = [matplotlib.patches.Patch(color=colors[i], label=k) for i, k in enumerate(g.columns)]
+    ax.legend(handles=handles[::-1], title="First-review year", fontsize=7.5, title_fontsize=8,
+              loc="upper left", ncol=2)
+    ax.text(0, -0.14, "Only listings still active in Sep 2026 appear, so delisted listings' reviews are "
+            "missing and older quarters are undercounted.", transform=ax.transAxes, fontsize=8,
+            color=C["ink2"])
+    return save(fig, "fig2_cohorts")
+
+
+def oos(oos_df: pd.DataFrame, target_label: str, name: str = "fig3_oos"):
+    """Fig 3: expanding-window out-of-sample predictions vs actual."""
+    d = oos_df
+    x = np.arange(len(d))
+    fig, ax = plt.subplots(figsize=(7.5, 4))
+    for col, label, color, ls in [("actual", "Actual", C["ink"], "-"),
+                                  ("ols", "Panel (growth OLS)", C["blue"], "-"),
+                                  ("naive_last", "Naive: last quarter", C["ink2"], "--")]:
+        y = np.exp(d[col]) - 1
+        ax.plot(x, y, color=color, ls=ls, lw=2 if col != "naive_last" else 1.5)
+        _end_label(ax, x[-1], y.iloc[-1], label, color)
+    ax.set_xticks(x, _qlabels(d.index))
+    _pct(ax)
+    ax.set_xlim(-0.3, len(d) + 1.5)
+    ax.set_title(f"Out-of-sample: {target_label}", pad=10)
+    ax.set_ylabel("Y/Y growth")
+    return save(fig, name)
+
+
+def distribution(sim: pd.DataFrame, consensus: float, p_above: float):
+    """Fig 4: FY2027 revenue distribution, consensus, and exceedance curve."""
+    rev = sim["revenue_27"] / 1e3
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(10, 3.8), gridspec_kw={"width_ratios": [1.4, 1]})
+    bins = np.linspace(np.percentile(rev, 0.2), np.percentile(rev, 99.8), 70)
+    ax.hist(rev, bins=bins, color=C["blue"], alpha=0.85, edgecolor="white", linewidth=0.3)
+    top = ax.get_ylim()[1]
+    ax.set_ylim(0, top * 1.3)
+    ax.axvline(consensus / 1e3, color=C["ink"], lw=1.5)
+    ax.text(consensus / 1e3, top * 1.27, f"consensus ${consensus / 1e3:.1f}bn\n(placeholder) ",
+            va="top", ha="right", fontsize=8, color=C["ink"])
+    for p in (10, 50, 90):
+        v = np.percentile(rev, p)
+        ax.plot([v, v], [0, top * 1.05], color=C["ink2"], lw=0.8, ls=":")
+        ax.text(v, top * 1.07, f"P{p} ${v:.1f}bn", ha="center", fontsize=7.5, color=C["ink2"])
+    ax.set_yticks([])
+    ax.set_xlabel("FY2027 revenue ($bn)")
+    ax.set_title(f"FY2027 revenue: P(> consensus) = {p_above:.0%}", pad=10)
+    ax.grid(axis="y", visible=False)
+
+    xs = np.linspace(rev.min(), rev.max(), 300)
+    ex = [(rev > v).mean() for v in xs]
+    ax2.plot(xs, ex, color=C["blue"])
+    ax2.axvline(consensus / 1e3, color=C["ink"], lw=1.5)
+    ax2.plot([consensus / 1e3], [p_above], "o", color=C["blue"], mec="white", mew=1.5, ms=6)
+    _pct(ax2)
+    ax2.set_xlabel("Revenue threshold ($bn)")
+    ax2.set_title("P(FY2027 revenue > threshold)", pad=10)
+    return save(fig, "fig4_distribution")
+
+
+def tornado(t: pd.DataFrame, base_p: float):
+    """Fig 5: swing in P(revenue > consensus) across each assumption's range."""
+    t = t.iloc[::-1]
+    fig, ax = plt.subplots(figsize=(7.5, 0.42 * len(t) + 1.2))
+    y = np.arange(len(t))
+    for i, r in enumerate(t.itertuples()):
+        lo, hi = r.p_low - base_p, r.p_high - base_p
+        ax.barh(i, lo, left=base_p, color=C["orange"], height=0.6, edgecolor="white")
+        ax.barh(i, hi, left=base_p, color=C["blue"], height=0.6, edgecolor="white")
+        for p, v in ((r.p_low, r.low), (r.p_high, r.high)):
+            right = p >= base_p
+            ax.text(p + (0.01 if right else -0.01), i, _fmt(v), ha="left" if right else "right",
+                    va="center", fontsize=7.5)
+    ax.axvline(base_p, color=C["ink"], lw=1)
+    ax.set_yticks(y, [LABELS.get(a, a) for a in t["assumption"]])
+    _pct(ax, "x")
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("P(FY2027 revenue > consensus)")
+    ax.set_title("What moves the answer: each assumption across its range", pad=10)
+    ax.legend(handles=[matplotlib.patches.Patch(color=C["orange"], label="low end of range"),
+                       matplotlib.patches.Patch(color=C["blue"], label="high end of range")],
+              loc="lower right", fontsize=8)
+    lo = min(t["p_low"].min(), t["p_high"].min())
+    hi = max(t["p_low"].max(), t["p_high"].max())
+    ax.set_xlim(max(0, lo - 0.08), min(1, hi + 0.08))
+    return save(fig, "fig5_tornado")
+
+
+def variance_shares(v: pd.Series):
+    """Fig 6: share of Var(log FY2027 revenue) by driver."""
+    v = v.drop("(check: sum)").sort_values()
+    fig, ax = plt.subplots(figsize=(6.5, 2.8))
+    ax.barh(range(len(v)), v.values, color=C["blue"], height=0.6)
+    for i, val in enumerate(v.values):
+        ax.text(val + 0.01, i, f"{val:.0%}", va="center", fontsize=8.5)
+    ax.set_yticks(range(len(v)), v.index)
+    _pct(ax, "x")
+    ax.grid(axis="y", visible=False)
+    ax.set_xlim(0, v.max() + 0.12)
+    ax.set_title("Where FY2027 revenue uncertainty comes from", pad=10)
+    ax.set_xlabel("Share of variance of log revenue")
+    return save(fig, "fig6_variance")
+
+
+LABELS = {
+    "fx_mean": "FX effect, mean", "fx_sd": "FX effect, sd", "stays_long_run": "Long-run nights growth",
+    "stays_phi": "Persistence of nights growth (phi)", "adr_process_sd": "ADR drift speed",
+    "stays_process_sd": "Nights-growth drift speed", "q4_26_revenue_mean_mm": "Q4'26 revenue ($mm)",
+    "panel_drift_process_sd": "Panel drift speed", "rho_nights_adr": "Corr(nights, ADR)",
+    "use_panel": "Use review panel", "survivorship": "Survivorship correction",
+}
+
+
+def _fmt(v):
+    if isinstance(v, str):
+        return v
+    if abs(v) >= 100:
+        return f"{v:,.0f}"
+    return f"{v:g}"

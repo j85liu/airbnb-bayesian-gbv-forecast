@@ -1,0 +1,128 @@
+"""Every modelling assumption in one place.
+
+Each number below is a choice, not a fact. The comment next to it says why it was chosen;
+the tornado chart (src/abnb/sensitivity.py) swings the important ones across the stated range.
+All growth rates are LOG growth (log(1 + g)) unless the name says otherwise: logs add up
+across nights x ADR x FX x take rate, which keeps the revenue identity exact.
+"""
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "data"
+OUTPUTS = ROOT / "outputs"
+FIGURES = OUTPUTS / "figures"
+
+# --- Panel -----------------------------------------------------------------------------------
+ALL_CITIES = ["london", "paris", "rome", "madrid", "lisbon", "los-angeles", "san-francisco",
+              "new-york-city", "toronto", "mexico-city", "sydney", "tokyo"]
+# NYC is excluded: Local Law 18 (Sep 2023) required host registration and removed most
+# short-term listings, a regulatory structural break unrelated to Airbnb's global demand.
+# It stays in the data as a worked example of panel bias (see the notebook).
+PANEL_CITIES = [c for c in ALL_CITIES if c != "new-york-city"]
+REGION = {"london": "EMEA", "paris": "EMEA", "rome": "EMEA", "madrid": "EMEA", "lisbon": "EMEA",
+          "los-angeles": "NA", "san-francisco": "NA", "new-york-city": "NA", "toronto": "NA",
+          "mexico-city": "LatAm", "sydney": "APAC", "tokyo": "APAC"}
+
+# Snapshots were scraped 13 Sep - 3 Oct 2026, and guests can review up to 14 days after
+# check-out. Q3'26 is therefore incomplete and the last usable quarter is Q2'26.
+LAST_FULL_QUARTER = "2026Q2"
+SNAPSHOT_DATE = "2026-09-17"  # median scrape date of the current snapshots
+
+# --- Survivorship (see survivorship.py) ------------------------------------------------------
+# "B": no explicit correction; a constant delisting hazard is absorbed by the calibrated drift.
+# "A": age-dependent survival curve measured from archived snapshots.
+SURVIVORSHIP_METHOD = "B"
+# Archived (city, snapshot) pairs excluded from the survival fit, with the reason.
+ARCHIVE_EXCLUDE = {
+    ("london", "2026-03-21"): "partial scrape: old-year counts 4-47% below neighbouring snapshots",
+    ("mexico-city", "*"): "coverage changes: old reviews re-appear in later snapshots",
+    ("tokyo", "*"): "coverage changes: old-year counts swing +/-20% between snapshots",
+}
+
+
+@dataclass
+class Assumptions:
+    """Forecast assumptions. Defaults are the base case; the tornado swings them."""
+
+    # --- Consensus (PLACEHOLDER: set your own from a data provider) --------------------------
+    fy27_revenue_consensus_mm: float = 16_000.0
+
+    # --- FY2026 base year: Q1-Q3 reported + Q4'26 ----------------------------------------
+    # Q4'26 revenue guidance $3.22-3.28bn (Q3'26 letter). Normal around the midpoint; sd
+    # covers the guidance range (+/-1 sd = +/-$30mm) plus a little execution risk.
+    q4_26_revenue_mean_mm: float = 3_250.0
+    q4_26_revenue_sd_mm: float = 35.0
+    # GBV guided to "mid-teens" Y/Y growth: 15% +/- 1.5pp.
+    q4_26_gbv_growth: float = 0.15
+    q4_26_gbv_growth_sd: float = 0.015
+    # Nights are not guided. Q3'26 was +16% with ~3pp from Reserve Now Pay Later; assume
+    # Q4 nights growth ~ +11% (+/-2pp), consistent with mid-teens GBV and ~4% ADR growth.
+    q4_26_nights_growth: float = 0.11
+    q4_26_nights_growth_sd: float = 0.02
+
+    # --- Latent growth filter (bayes.py), all in log pp per quarter ---------------------------
+    # Process sd: how much the underlying Y/Y growth rate can move in one quarter.
+    # Nights growth moved from ~8% to ~16% over 2024-26, i.e. ~1-2pp per quarter.
+    stays_process_sd: float = 0.015
+    # Measurement sd of the booking-implied stays growth (lead-time shifts, e.g. RNPL).
+    stays_bk_obs_sd: float = 0.015
+    # Measurement sd of the revenue-implied stays growth: ex-FX growth is printed rounded to
+    # 1pp (+/-0.5pp), plus ADR timing and fee changes (take rate fell 3-4% Y/Y in H2'25).
+    stays_obs_sd: float = 0.025
+    # Panel: y = stays growth + drift + noise. Drift = review-rate drift + panel mix +
+    # (under method B) survivorship. It follows a random walk.
+    panel_drift_process_sd: float = 0.015
+    panel_obs_sd: float = 0.03
+    panel_drift_prior_mean: float = 0.15  # raw gap 2023-25 is 10-25pp; broad prior below
+    panel_drift_prior_sd: float = 0.10
+    stays_prior_mean: float = 0.10
+    stays_prior_sd: float = 0.05
+
+    # Forecast persistence of stays growth beyond the last quarter: AR(1) toward a long-run
+    # rate, mu_{t+1} = L + phi (mu_t - L) + shock. phi = 1 is a pure random walk (today's
+    # growth persists); phi = 0.85/quarter halves the gap to L in ~4 quarters. L = 9% is the
+    # 2024-25 average nights growth, before the 2026 acceleration (part of which is RNPL timing).
+    stays_phi: float = 0.85
+    stays_long_run: float = 0.09
+
+    # ADR ex-FX growth and take-rate change: local level models with these sds.
+    adr_process_sd: float = 0.01
+    adr_obs_sd: float = 0.015
+    take_process_sd: float = 0.005
+    take_obs_sd: float = 0.01
+
+    # --- FY2027 drivers not learned from the data ------------------------------------------
+    # FX: random walk, so the expected FX effect on USD growth is 0. The sd is a judgment
+    # call: the FX effect on reported revenue growth ranged from -3pp to +3.5pp in 2023-26.
+    fx_mean: float = 0.0
+    fx_sd: float = 0.03
+    # Correlation between nights growth and ADR ex-FX growth shocks. Set by assumption, not
+    # estimated: 11 overlapping quarterly pairs cannot pin it down. Slightly negative: when
+    # demand is soft, hosts cut prices, but mix shifts (more lower-ADR markets growing
+    # faster) also push it negative. Range for sensitivity: 0 to -0.3.
+    rho_nights_adr: float = -0.15
+    # Booked nights vs stayed nights: RNPL pulled bookings forward in 2026; lapping it in
+    # 2027 lowers booked-nights growth relative to stays. 0 = no adjustment (base case).
+    nights_booked_adj: float = 0.0
+
+    # --- Monte Carlo ---------------------------------------------------------------------
+    n_draws: int = 200_000
+    seed: int = 20270101
+    # Quarters ahead from the last observed quarter (Q3'26) to FY2027 (Q1-Q4'27 = h 2..5).
+    horizons: tuple = (2, 3, 4, 5)
+    extra: dict = field(default_factory=dict)
+
+
+# Ranges used by the tornado chart: (low, high) for each assumption.
+TORNADO_RANGES = {
+    "rho_nights_adr": (0.0, -0.3),
+    "stays_phi": (0.7, 1.0),
+    "stays_long_run": (0.06, 0.12),
+    "fx_sd": (0.02, 0.045),
+    "fx_mean": (-0.02, 0.02),
+    "stays_process_sd": (0.0075, 0.025),
+    "adr_process_sd": (0.005, 0.02),
+    "q4_26_revenue_mean_mm": (3_220.0, 3_280.0),
+    "panel_drift_process_sd": (0.0075, 0.03),
+}
