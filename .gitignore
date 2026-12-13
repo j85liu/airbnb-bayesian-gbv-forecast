@@ -1,0 +1,16 @@
+# Data: large files, reproduced via scripts/build_panel.py (see data/README.md)
+data/*
+!data/README.md
+!data/reported_kpis.csv
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+*.egg-info/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
