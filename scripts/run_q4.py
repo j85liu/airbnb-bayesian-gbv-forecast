@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from abnb import drivers as dr
+from abnb import kpis
 from abnb import outside_view as ov
 from abnb import plots
 from abnb.config import OUTPUTS, QuarterlyAssumptions
@@ -94,12 +95,39 @@ def step3_drivers(res: dict, qa: QuarterlyAssumptions) -> dr.BaseCase:
     return b
 
 
+def step4_requirements(res: dict, b: dr.BaseCase, qa: QuarterlyAssumptions):
+    g = ov.guidance().loc["Q4'26"]
+    targets = {"guidance high end": g["guide_high_mm"], "guidance midpoint": g["guide_mid_mm"]}
+    if qa.q4_26_consensus_mm is not None:
+        targets["consensus (user-verified)"] = qa.q4_26_consensus_mm
+    else:
+        for c, lbl in zip(qa.q4_26_consensus_candidates, ("pre-guidance", "early Dec")):
+            targets[f"consensus? ({lbl}, unverified)"] = c
+    summ = dr.requirement_summary(b, targets)
+    summ.to_csv(OUT / "requirements_summary.csv")
+    grids = {}
+    md = []
+    for name in ("guidance high end", "guidance midpoint"):
+        grid = dr.requirement_grid(targets[name], b)
+        grid.to_csv(OUT / f"requirements_grid_{name.replace(' ', '_')}.csv")
+        grids[name] = grid.round(4).to_dict(orient="index")
+        md.append(f"Q4'26 nights growth needed for the {name} (${targets[name]:,.0f}mm)\n\n"
+                  + (grid * 100).round(1).astype(str).add("%").to_markdown() + "\n")
+    (OUT / "requirements_grid.md").write_text("\n".join(md))
+    gq = kpis.growth()["nights"]["2026Q3"]
+    plots.requirements(summ, float(np.expm1(gq)), float(np.expm1(gq - qa.rnpl_boost_q3_26)))
+    res["step4_requirements"] = {"summary": summ.round(5).to_dict(orient="index"), "grids": grids}
+    print(summ.round(4).to_string())
+    print("\n".join(md))
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     res = {}
     qa = QuarterlyAssumptions()
     step2_outside_view(res)
-    step3_drivers(res, qa)
+    b = step3_drivers(res, qa)
+    step4_requirements(res, b, qa)
     (OUT / "results.json").write_text(json.dumps(res, indent=2, default=float))
 
 

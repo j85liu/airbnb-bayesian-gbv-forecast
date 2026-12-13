@@ -274,5 +274,95 @@
         "take_rate_year_ago": 0.13558
       }
     }
+  },
+  "step4_requirements": {
+    "summary": {
+      "guidance high end": {
+        "target_mm": 3280.0,
+        "revenue_growth_needed": 0.18071,
+        "nights_needed_at_model_adr_take": 0.1393,
+        "nights_needed_at_guided_take": 0.12036,
+        "take_change_needed_at_model_nights": 0.00445,
+        "model_nights": 0.12108
+      },
+      "guidance midpoint": {
+        "target_mm": 3250.0,
+        "revenue_growth_needed": 0.16991,
+        "nights_needed_at_model_adr_take": 0.1271,
+        "nights_needed_at_guided_take": 0.10836,
+        "take_change_needed_at_model_nights": -0.00473,
+        "model_nights": 0.12108
+      },
+      "consensus? (pre-guidance, unverified)": {
+        "target_mm": 3160.0,
+        "revenue_growth_needed": 0.13751,
+        "nights_needed_at_model_adr_take": 0.09062,
+        "nights_needed_at_guided_take": 0.07249,
+        "take_change_needed_at_model_nights": -0.03282,
+        "model_nights": 0.12108
+      },
+      "consensus? (early Dec, unverified)": {
+        "target_mm": 3226.0,
+        "revenue_growth_needed": 0.16127,
+        "nights_needed_at_model_adr_take": 0.11736,
+        "nights_needed_at_guided_take": 0.09878,
+        "take_change_needed_at_model_nights": -0.01215,
+        "model_nights": 0.12108
+      }
+    },
+    "grids": {
+      "guidance high end": {
+        "ADR ex-FX +1.0%": {
+          "take -0.9% (model drift)": 0.1599,
+          "take +0.0%": 0.1473,
+          "take +0.5% (guided 'up slightly')": 0.1406,
+          "take +1.0%": 0.1339
+        },
+        "ADR ex-FX +2.0%": {
+          "take -0.9% (model drift)": 0.1485,
+          "take +0.0%": 0.136,
+          "take +0.5% (guided 'up slightly')": 0.1294,
+          "take +1.0%": 0.1228
+        },
+        "ADR ex-FX +2.8% (model)": {
+          "take -0.9% (model drift)": 0.1393,
+          "take +0.0%": 0.1269,
+          "take +0.5% (guided 'up slightly')": 0.1204,
+          "take +1.0%": 0.1138
+        },
+        "ADR ex-FX +4.0%": {
+          "take -0.9% (model drift)": 0.1264,
+          "take +0.0%": 0.1142,
+          "take +0.5% (guided 'up slightly')": 0.1077,
+          "take +1.0%": 0.1012
+        }
+      },
+      "guidance midpoint": {
+        "ADR ex-FX +1.0%": {
+          "take -0.9% (model drift)": 0.1474,
+          "take +0.0%": 0.135,
+          "take +0.5% (guided 'up slightly')": 0.1284,
+          "take +1.0%": 0.1218
+        },
+        "ADR ex-FX +2.0%": {
+          "take -0.9% (model drift)": 0.1362,
+          "take +0.0%": 0.1239,
+          "take +0.5% (guided 'up slightly')": 0.1173,
+          "take +1.0%": 0.1108
+        },
+        "ADR ex-FX +2.8% (model)": {
+          "take -0.9% (model drift)": 0.1271,
+          "take +0.0%": 0.1149,
+          "take +0.5% (guided 'up slightly')": 0.1084,
+          "take +1.0%": 0.1019
+        },
+        "ADR ex-FX +4.0%": {
+          "take -0.9% (model drift)": 0.1143,
+          "take +0.0%": 0.1022,
+          "take +0.5% (guided 'up slightly')": 0.0958,
+          "take +1.0%": 0.0894
+        }
+      }
+    }
   }
 }

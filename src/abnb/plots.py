@@ -323,3 +323,35 @@ def checkin_lag(o: pd.DataFrame, rm: pd.DataFrame, scen: pd.DataFrame, guide: pd
     ax2.set_xlabel("Q4'26 revenue, driver base case ($mm)")
     ax2.set_title("How much Q3'26 GBV (+21%) can lift Q4", pad=10)
     return save(fig, "fig_q4_checkin_lag")
+
+
+def requirements(summary: pd.DataFrame, q3_nights: float, q3_ex_rnpl: float):
+    """Step 4: Q4'26 nights growth needed for each revenue target vs the run-rate."""
+    s = summary.iloc[::-1]
+    fig, ax = plt.subplots(figsize=(8.5, 3.6))
+    y = np.arange(len(s))
+    h = 0.36
+    ax.barh(y + h / 2, s["nights_needed_at_guided_take"], height=h, color=C["blue"],
+            label="at guided take rate ('up slightly', +0.5%)")
+    ax.barh(y - h / 2, s["nights_needed_at_model_adr_take"], height=h, color=C["orange"],
+            label="at the model's take-rate drift (-0.9%)")
+    for yi, (_, r) in zip(y, s.iterrows()):
+        ax.text(r["nights_needed_at_guided_take"] + 0.002, yi + h / 2, f"{r['nights_needed_at_guided_take']:.1%}",
+                va="center", fontsize=7.5)
+        ax.text(r["nights_needed_at_model_adr_take"] + 0.002, yi - h / 2,
+                f"{r['nights_needed_at_model_adr_take']:.1%}", va="center", fontsize=7.5)
+    labels = [f"{n}\n${r['target_mm']:,.0f}mm" for n, r in s.iterrows()]
+    ax.set_yticks(y, labels, fontsize=8)
+    run = s["model_nights"].iloc[0]
+    for v, txt, ls in ((run, f"run-rate {run:.1%}", "-"), (q3_ex_rnpl, f"Q3'26 ex-RNPL {q3_ex_rnpl:.1%}", ":"),
+                       (q3_nights, f"Q3'26 reported {q3_nights:.1%}", "--")):
+        ax.axvline(v, color=C["ink"], lw=1, ls=ls)
+        ax.text(v, len(s) - 0.35, txt, rotation=90, fontsize=7.5, va="top", ha="right", color=C["ink"])
+    ax.xaxis.set_major_locator(matplotlib.ticker.MultipleLocator(0.02))
+    _pct(ax, "x")
+    ax.grid(axis="y", visible=False)
+    ax.set_xlim(0, max(q3_nights, s[["nights_needed_at_guided_take", "nights_needed_at_model_adr_take"]].max().max()) + 0.03)
+    ax.set_xlabel("Q4'26 nights growth needed (ADR ex-FX +2.8%, FX as of today)")
+    ax.legend(fontsize=7.5, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2)
+    ax.set_title("What each Q4'26 revenue target requires", pad=10)
+    return save(fig, "fig_q4_requirements")

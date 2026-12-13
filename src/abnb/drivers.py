@@ -226,3 +226,58 @@ def q4_lag_scenarios(qa: QuarterlyAssumptions | None = None) -> pd.DataFrame:
     out = pd.DataFrame(rows).T
     out.attrs.update(q3_gbv_growth=float(np.expm1(g["2026Q3"])), q4_gbv_growth=float(np.expm1(g_q4)))
     return out
+
+
+# --------------------------------------------------------------------------------------------
+# E. What a revenue target requires (Q4'26)
+# --------------------------------------------------------------------------------------------
+def required_nights(target_mm: float, adr_x: float, take_change: float, b: BaseCase) -> float:
+    """Q4'26 nights growth (simple %) needed to hit a revenue target.
+
+    Q4'26 revenue = Q4'25 revenue * exp(take_change + w * GBV growth(Q3'26)
+                                         + (1 - w) * (nights + ADR ex-FX + FX)),   all logs.
+    take_change replaces the fitted constant c (c = the model's average take-rate drift).
+    """
+    k = kpis.load()
+    g3 = kpis.growth()["gbv"]["2026Q3"]
+    fx_q4 = b.fx.loc["Q4'26", "fx_effect"]
+    need = np.log(target_mm / k.loc["2025Q4", "revenue_mm"])
+    g_n = (need - take_change - b.w * g3) / (1 - b.w) - np.log1p(adr_x) - fx_q4
+    return float(np.expm1(g_n))
+
+
+def requirement_grid(target_mm: float, b: BaseCase,
+                     adr_rows=(0.01, 0.02, None, 0.04),
+                     take_cols=(None, 0.0, 0.005, 0.01)) -> pd.DataFrame:
+    """Rows: ADR ex-FX growth; columns: take-rate change Y/Y; cells: nights growth required.
+    None = the model's base value (ADR level; take drift c)."""
+    adr_base = float(np.expm1(b.adr_info["level"]))
+    rows = {}
+    for a in adr_rows:
+        a_val = adr_base if a is None else a
+        r_label = f"ADR ex-FX {a_val:+.1%}" + (" (model)" if a is None else "")
+        rows[r_label] = {}
+        for t in take_cols:
+            t_val = b.c if t is None else t
+            c_label = f"take {t_val:+.1%}" + (" (model drift)" if t is None else
+                                              " (guided 'up slightly')" if t == 0.005 else "")
+            rows[r_label][c_label] = required_nights(target_mm, a_val, t_val, b)
+    return pd.DataFrame(rows).T
+
+
+def requirement_summary(b: BaseCase, targets: dict) -> pd.DataFrame:
+    """For each target: nights needed at model ADR/take, and take change needed at model nights."""
+    k = kpis.load()
+    g3 = kpis.growth()["gbv"]["2026Q3"]
+    t = b.table.loc["Q4'26"]
+    adr = b.adr_info["level"]
+    out = {}
+    for name, x in targets.items():
+        need = np.log(x / k.loc["2025Q4", "revenue_mm"])
+        take_needed = need - b.w * g3 - (1 - b.w) * t["gbv_growth"]
+        out[name] = {"target_mm": x, "revenue_growth_needed": float(np.expm1(need)),
+                     "nights_needed_at_model_adr_take": required_nights(x, float(np.expm1(adr)), b.c, b),
+                     "nights_needed_at_guided_take": required_nights(x, float(np.expm1(adr)), 0.005, b),
+                     "take_change_needed_at_model_nights": float(take_needed),
+                     "model_nights": float(np.expm1(t["nights_growth"]))}
+    return pd.DataFrame(out).T
