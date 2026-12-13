@@ -245,3 +245,47 @@ def _fmt(v):
     if abs(v) >= 100:
         return f"{v:,.0f}"
     return f"{v:g}"
+
+
+def outside_view(h: pd.DataFrame, fit_borrow, fit_free, prior: dict):
+    """Step 2: guidance surprise vs FX move (left) and the Q4'26 prior (right)."""
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(10.5, 4), gridspec_kw={"width_ratios": [1, 1.1]})
+    ax.axhline(0, color=C["ink2"], lw=0.8)
+    ax.scatter(h["fx"], h["s_mid"], s=36, color=C["blue"], edgecolor="white", linewidth=1.2, zorder=3)
+    for q in h.index[[0, -1]].tolist() + [h["s_mid"].idxmax()]:
+        ax.annotate(q, (h.loc[q, "fx"], h.loc[q, "s_mid"]), xytext=(5, 3), textcoords="offset points",
+                    fontsize=7.5, color=C["ink2"])
+    xs = np.linspace(min(h["fx"].min(), prior["fx"]["draws"].mean()) - 0.005, h["fx"].max() + 0.005, 50)
+    ax.plot(xs, fit_borrow.a + fit_borrow.b * xs, color=C["blue"], lw=1.8)
+    ax.plot(xs, fit_free.a + fit_free.b * xs, color=C["ink2"], lw=1.2, ls="--")
+    ax.text(xs[-1], fit_borrow.a + fit_borrow.b * xs[-1], f" slope {fit_borrow.b:.2f}\n (pass-through)",
+            fontsize=7.5, va="bottom", color=C["ink"])
+    ax.text(xs[-1], fit_free.a + fit_free.b * xs[-1], f" slope {fit_free.b:.2f} (free fit)", fontsize=7.5,
+            va="top", color=C["ink2"])
+    fxq = prior["fx"]["draws"].mean()
+    ax.axvline(fxq, color=C["orange"], lw=1.2)
+    ax.text(fxq, ax.get_ylim()[1], " Q4'26 FX move\n since guidance", fontsize=7.5, va="top", color=C["ink"])
+    ax.set_xlim(xs[0] - 0.003, xs[-1] + 0.03)
+    _pct(ax, decimals=1)
+    _pct(ax, "x", decimals=0)
+    ax.set_xlabel("FX move, guidance date to quarter end (basket vs USD, avg)")
+    ax.set_ylabel("Actual vs guidance midpoint")
+    ax.set_title("16 of 16 quarters beat the midpoint", pad=10)
+
+    rev = prior["revenue"]
+    g = prior["guide"]
+    bins = np.linspace(np.percentile(rev, 0.3), np.percentile(rev, 99.7), 60)
+    ax2.hist(rev, bins=bins, color=C["blue"], alpha=0.85, edgecolor="white", linewidth=0.3)
+    top = ax2.get_ylim()[1]
+    ax2.set_ylim(0, top * 1.25)
+    ax2.axvspan(g["guide_low_mm"], g["guide_high_mm"], color=C["grid"], alpha=0.7, zorder=0)
+    ax2.text((g["guide_low_mm"] + g["guide_high_mm"]) / 2, top * 1.2, "guidance\nrange", ha="center",
+             va="top", fontsize=8, color=C["ink2"])
+    ax2.axvline(g["guide_high_mm"], color=C["ink"], lw=1.5)
+    ax2.text(g["guide_high_mm"], top * 1.05, f" high end ${g['guide_high_mm']:,.0f}mm\n "
+             f"P(above) = {prior['p_above_high']:.0%}", fontsize=8, color=C["ink"])
+    ax2.set_yticks([])
+    ax2.grid(axis="y", visible=False)
+    ax2.set_xlabel("Q4'26 revenue ($mm)")
+    ax2.set_title("Outside-view prior for Q4'26 revenue", pad=10)
+    return save(fig, "fig_q4_outside_view")

@@ -1,0 +1,95 @@
+{
+  "step2_outside_view": {
+    "beat_rates": {
+      "> midpoint": {
+        "beats": 16.0,
+        "n": 16.0,
+        "rate": 1.0,
+        "posterior_mean": 0.9706,
+        "p05": 0.8885,
+        "p95": 0.9999
+      },
+      "> high end": {
+        "beats": 13.0,
+        "n": 16.0,
+        "rate": 0.8125,
+        "posterior_mean": 0.7941,
+        "p05": 0.6191,
+        "p95": 0.929
+      }
+    },
+    "surprise_stats": {
+      "s_mid": {
+        "mean": 0.0231,
+        "sd": 0.01125,
+        "min": 0.00862,
+        "max": 0.04488
+      },
+      "s_high": {
+        "mean": 0.0111,
+        "sd": 0.01092,
+        "min": -0.00122,
+        "max": 0.03478
+      }
+    },
+    "fx_pass_through": {
+      "b": 0.27717144809926764,
+      "se": 0.039612878696738074,
+      "r2": 0.6451303169929274,
+      "n": 11
+    },
+    "q4_26_fx": {
+      "known_days": 26,
+      "remaining_days": 14,
+      "move_to_date": -0.043547461285237565,
+      "avg_so_far": -0.02842328852532337,
+      "asof": "2026-12-11"
+    },
+    "prior_variants": {
+      "basket, b from pass-through": {
+        "b": 0.2772,
+        "a": 0.0233,
+        "sigma": 0.0097,
+        "fx_move_mean": -0.0337,
+        "p10": 3246.6954,
+        "p50": 3295.8469,
+        "p90": 3343.2128,
+        "p_above_high": 0.6774,
+        "p_above_mid": 0.8868
+      },
+      "basket, b fitted freely": {
+        "b": 0.1319,
+        "a": 0.0233,
+        "sigma": 0.0097,
+        "fx_move_mean": -0.0337,
+        "p10": 3255.4658,
+        "p50": 3311.6875,
+        "p90": 3364.7269,
+        "p_above_high": 0.7716,
+        "p_above_mid": 0.9179
+      },
+      "eur, b from pass-through": {
+        "b": 0.1298,
+        "a": 0.023,
+        "sigma": 0.0098,
+        "fx_move_mean": -0.028,
+        "p10": 3262.8658,
+        "p50": 3313.4269,
+        "p90": 3361.7516,
+        "p_above_high": 0.8138,
+        "p_above_mid": 0.9383
+      },
+      "eur, b fitted freely": {
+        "b": 0.0749,
+        "a": 0.0231,
+        "sigma": 0.0098,
+        "fx_move_mean": -0.028,
+        "p10": 3265.4729,
+        "p50": 3318.2845,
+        "p90": 3368.7827,
+        "p_above_high": 0.8306,
+        "p_above_mid": 0.9449
+      }
+    }
+  }
+}

@@ -53,3 +53,7 @@ uv run python scripts/build_guidance.py   # caches the letters in data/raw/sec/
 ```
 
 **Q4'26 consensus is a required, user-verified input** (`consensus_status = verify`). I couldn't find a dated consensus from a free source published after the Nov 5, 2026 guidance. The candidates I found, neither verified, are about $3.16bn (pre-guidance) and $3.226bn (a free estimates page, early Dec 2026). Set the value you trust in `src/abnb/config.py`.
+
+## Exchange rates
+
+`fx_ecb.csv` is tracked in git. It holds daily euro reference rates for USD, GBP, CAD, AUD, MXN, JPY and BRL from the [ECB Data Portal](https://data.ecb.europa.eu/) (series `EXR.D.<CCY>.EUR.SP00.A`), from Jan 2022 to the latest fix. USD crosses are derived from these. Refresh with `uv run python scripts/fetch_fx.py`.
