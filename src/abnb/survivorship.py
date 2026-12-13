@@ -74,8 +74,8 @@ class HazardCurve:
             "monthly_hazard": self.h, "annualised_loss": 1 - np.exp(-12 * self.h)})
 
 
-@lru_cache(maxsize=1)
-def snapshot_counts() -> pd.DataFrame:
+@lru_cache(maxsize=2)
+def snapshot_counts(apply_exclusions: bool = True) -> pd.DataFrame:
     """Monthly review counts per (city, snapshot): archived snapshots plus the current one."""
     arch = pd.read_parquet(DATA / "archive_monthly.parquet")
     arch["month"] = pd.to_datetime(arch["month"])
@@ -83,6 +83,8 @@ def snapshot_counts() -> pd.DataFrame:
     cur = cur[cur["city"].isin(arch["city"].unique())][["city", "month", "reviews"]]
     cur["snapshot"] = pd.to_datetime(cur["city"].map(CURRENT_SNAPSHOT))
     d = pd.concat([arch, cur], ignore_index=True)
+    if not apply_exclusions:
+        return d
     keep = pd.Series(True, index=d.index)
     for (city, snap) in ARCHIVE_EXCLUDE:
         hit = d["city"] == city
@@ -92,9 +94,9 @@ def snapshot_counts() -> pd.DataFrame:
     return d[keep]
 
 
-def pair_ratios(cities) -> pd.DataFrame:
+def pair_ratios(cities, apply_exclusions: bool = True) -> pd.DataFrame:
     """For consecutive snapshots of each city: per month, its age at s1, the gap, and counts."""
-    d = snapshot_counts()
+    d = snapshot_counts(apply_exclusions)
     rows = []
     for c in cities:
         dc = d[d["city"] == c]
@@ -110,9 +112,11 @@ def pair_ratios(cities) -> pd.DataFrame:
     return pd.concat(rows)
 
 
-def fit_hazard(cities=tuple(SURVIVAL_FIT_CITIES)) -> HazardCurve:
-    """Non-negative weighted least squares of -log(c2/c1) on time spent in each age bucket."""
-    r = pair_ratios(cities)
+def fit_hazard(cities=tuple(SURVIVAL_FIT_CITIES), apply_exclusions: bool = True) -> HazardCurve:
+    """Non-negative weighted least squares of -log(c2/c1) on time spent in each age bucket.
+
+    apply_exclusions=False fits excluded cities too (diagnostics only)."""
+    r = pair_ratios(cities, apply_exclusions)
     edges = np.asarray(HAZARD_AGE_EDGES, dtype=float)
     upper = np.append(edges[1:], np.inf)
     X = np.column_stack([np.clip(np.minimum(r["age"] + r["gap"], up) - np.maximum(r["age"], lo), 0, None)
