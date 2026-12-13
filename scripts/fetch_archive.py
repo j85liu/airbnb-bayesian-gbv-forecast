@@ -1,4 +1,4 @@
-"""Download archived Inside Airbnb review files for the survivorship check (Option A).
+"""Download archived Inside Airbnb review files for the survival curve and coverage test.
 
 Inside Airbnb keeps roughly the last 12 months of quarterly snapshots online. For each
 (city, snapshot) we download `visualisations/reviews.csv` (listing_id, date: the same review
@@ -24,13 +24,20 @@ ARCHIVE = ROOT / "data" / "archive"
 OUT = ROOT / "data" / "archive_monthly.parquet"
 
 # Snapshot publish dates taken from insideairbnb.com/get-the-data (archived data, Dec 2026).
-# Cities chosen to span regions: EMEA (London, Lisbon), LatAm (Mexico City), APAC (Tokyo), NA (LA).
+# All 12 panel cities, so the coverage test (coverage.py) can be applied to every city.
 SNAPSHOTS = {
     "london": ("united-kingdom/england/london", ["2025-12-13", "2026-03-21", "2026-06-19"]),
     "lisbon": ("portugal/lisbon/lisbon", ["2025-12-25", "2026-03-26", "2026-06-23"]),
     "mexico-city": ("mexico/df/mexico-city", ["2025-12-29", "2026-03-30", "2026-06-15"]),
     "tokyo": ("japan/kant%C5%8D/tokyo", ["2025-12-29", "2026-03-30", "2026-06-30"]),
     "los-angeles": ("united-states/ca/los-angeles", ["2026-03-16", "2026-06-15"]),
+    "paris": ("france/ile-de-france/paris", ["2025-12-13", "2026-03-21", "2026-06-16"]),
+    "rome": ("italy/lazio/rome", ["2025-12-16", "2026-03-24", "2026-06-20"]),
+    "madrid": ("spain/comunidad-de-madrid/madrid", ["2025-12-14", "2026-03-24", "2026-06-20"]),
+    "san-francisco": ("united-states/ca/san-francisco", ["2026-03-16", "2026-06-14"]),
+    "new-york-city": ("united-states/ny/new-york-city", ["2026-03-16", "2026-06-14"]),
+    "toronto": ("canada/on/toronto", ["2025-12-12", "2026-03-19", "2026-06-15"]),
+    "sydney": ("australia/nsw/sydney", ["2025-12-12", "2026-03-21", "2026-06-16"]),
 }
 BASE = "https://data.insideairbnb.com"
 

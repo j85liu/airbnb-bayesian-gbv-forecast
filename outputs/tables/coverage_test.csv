@@ -1,0 +1,13 @@
+city,max_abs_deviation,quarters_over_break,rule1_break,max_old_month_change,rule2_coverage_change,rule3_dropped,in_panel,in_fit
+london,0.06547166352649292,0,False,-0.032155797101449224,False,Mar 26,True,True
+paris,0.14977926440835354,0,False,-0.022711818305453546,False,Mar 26,True,True
+rome,0.12808690762397212,0,False,0.0022575911502427104,False,Mar 26,True,True
+madrid,0.13247164308174675,0,False,-0.008472370530649309,False,,True,True
+lisbon,0.23898491264670696,0,False,-0.017409412744689767,False,,True,True
+los-angeles,0.2241012774979847,0,False,-0.03145465998423569,False,,True,True
+san-francisco,0.19448827185892803,0,False,-0.011511895625479718,False,,True,True
+new-york-city,0.750946678110374,3,True,-0.028672626075223473,False,,False,False
+toronto,0.1910822379763193,0,False,-0.01450459827786621,False,Mar 26,True,True
+mexico-city,0.14168473089999623,0,False,0.13739146527170343,True,,True,False
+sydney,0.17061660239682652,0,False,-0.024760069953990937,False,Mar 26,True,True
+tokyo,0.7313745482984118,10,True,0.10603174603174592,True,,False,False

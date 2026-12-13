@@ -13,7 +13,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 
-from .config import DATA, NAIVE_CITIES, PANEL_CITIES
+from .config import CITIES, DATA
 
 REVIEWS = str(DATA / "reviews.parquet")
 
@@ -25,7 +25,7 @@ def monthly_by_city() -> pd.DataFrame:
     return m.sort_values(["city", "month"]).reset_index(drop=True)
 
 
-def quarterly(monthly: pd.DataFrame, value: str = "reviews", cities=PANEL_CITIES) -> pd.Series:
+def quarterly(monthly: pd.DataFrame, value: str = "reviews", cities=CITIES) -> pd.Series:
     """Sum a monthly city panel to calendar quarters for the chosen cities."""
     m = monthly[monthly["city"].isin(cities)]
     q = m.groupby(m["month"].dt.to_period("Q"))[value].sum()
@@ -38,7 +38,7 @@ def yoy_log(s: pd.Series) -> pd.Series:
     return np.log(s).diff(4)
 
 
-def cohort_reviews(cities=NAIVE_CITIES) -> pd.DataFrame:
+def cohort_reviews(cities=CITIES) -> pd.DataFrame:
     """Reviews by quarter and by listing cohort (year of the listing's first review).
 
     In a single snapshot every cohort is made only of listings that SURVIVED to Sep 2026,

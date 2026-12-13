@@ -1,7 +1,7 @@
 [project]
 name = "abnb"
 version = "0.1.0"
-description = "Forecasting Airbnb FY2027 nights, GBV and revenue from a public review panel, with explicit bias correction and Bayesian Monte Carlo."
+description = "Measuring and correcting bias in a scraped review panel (Inside Airbnb), validated against reported nights."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -11,10 +11,8 @@ dependencies = [
     "duckdb>=1.0",
     "numpy>=1.26",
     "scipy>=1.12",
-    "statsmodels>=0.14",
     "matplotlib>=3.8",
     "openpyxl>=3.1",
-    "tabulate>=0.10.0",
 ]
 
 [dependency-groups]
