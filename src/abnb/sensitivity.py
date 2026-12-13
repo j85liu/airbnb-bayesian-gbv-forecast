@@ -36,7 +36,10 @@ def variance_decomposition(sim: pd.DataFrame) -> pd.Series:
     return s
 
 
-def tornado(f: pd.DataFrame, a: Assumptions, ranges: dict = TORNADO_RANGES) -> pd.DataFrame:
+def tornado(f: pd.DataFrame, a: Assumptions, ranges: dict = TORNADO_RANGES,
+            alt_frames: dict | None = None) -> pd.DataFrame:
+    """alt_frames: {name: (frame_low, frame_high, label_low, label_high)} for data choices
+    (e.g. which survivorship curve) that change the calibration frame, not an assumption."""
     z = montecarlo.standard_normals(a.n_draws, a.seed)
 
     def run(assump):
@@ -53,6 +56,16 @@ def tornado(f: pd.DataFrame, a: Assumptions, ranges: dict = TORNADO_RANGES) -> p
         rows.append({"assumption": name, "low": lo, "high": hi, "base": getattr(a, name),
                      "p_low": p_lo, "p_high": p_hi, "median_low": m_lo, "median_high": m_hi,
                      "swing_p": abs(p_hi - p_lo), "swing_median": abs(m_hi - m_lo)})
+    for name, (f_lo, f_hi, l_lo, l_hi) in (alt_frames or {}).items():
+        res = []
+        for fx in (f_lo, f_hi):
+            sx = montecarlo.simulate(montecarlo.drivers(fx, a), a, z)
+            res.append((float((sx["revenue_27"] > a.fy27_revenue_consensus_mm).mean()),
+                        float(np.median(sx["revenue_27"]))))
+        rows.append({"assumption": name, "low": l_lo, "high": l_hi, "base": "base",
+                     "p_low": res[0][0], "p_high": res[1][0], "median_low": res[0][1],
+                     "median_high": res[1][1], "swing_p": abs(res[1][0] - res[0][0]),
+                     "swing_median": abs(res[1][1] - res[0][1])})
     # The panel itself, as an on/off switch.
     d = montecarlo.drivers(f, a, use_panel=False)
     s = montecarlo.simulate(d, a, z)

@@ -4,9 +4,9 @@ An independent research project that forecasts Airbnb's (ABNB) FY2027 nights & s
 
 The emphasis is on **reasoning about data bias**. Taken at face value, the raw panel overstates Airbnb's growth by 2–3×.
 
-> **Status:** end-to-end v1. Survivorship is handled by "Option B" (absorbed in a calibrated drift term). Next: a direct correction from archived snapshots, then the story notebook and a one-page summary.
+> **Status:** end-to-end v2. Survivorship is now measured directly from archived snapshots ("Option A"); the constant-hazard "Option B" remains available with `--survivorship B`. Next: the story notebook and a one-page summary.
 
-![Panel vs reported](outputs/figures/fig1_panel_vs_reported.png)
+![Panel vs reported](outputs/figures/fig1_panel_vs_reported_corrected.png)
 
 ## The problem in one paragraph
 

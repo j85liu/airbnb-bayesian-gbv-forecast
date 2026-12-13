@@ -77,7 +77,10 @@ def stays_filter(f: pd.DataFrame, a, use_panel: bool = True) -> FilterResult:
                   [1.0, 1.0]])  # panel                  = mu + d
     R = np.diag([a.stays_bk_obs_sd ** 2, a.stays_obs_sd ** 2, a.panel_obs_sd ** 2])
     Q = np.diag([a.stays_process_sd ** 2, a.panel_drift_process_sd ** 2])
-    m0 = np.array([a.stays_prior_mean, a.panel_drift_prior_mean])
+    drift0 = a.panel_drift_prior_mean
+    if drift0 is None:
+        drift0 = 0.0 if f.attrs.get("survivorship") == "A" else 0.15
+    m0 = np.array([a.stays_prior_mean, drift0])
     P0 = np.diag([a.stays_prior_sd ** 2, a.panel_drift_prior_sd ** 2])
     return kalman(obs, Z, R, Q, m0, P0, ["mu", "drift"])
 

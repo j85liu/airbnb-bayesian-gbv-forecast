@@ -27,15 +27,17 @@ from . import kpis, panel, survivorship
 from .config import LAST_FULL_QUARTER, SURVIVORSHIP_METHOD
 
 
-def frame(method: str = SURVIVORSHIP_METHOD) -> pd.DataFrame:
+def frame(method: str = SURVIVORSHIP_METHOD, curve=None) -> pd.DataFrame:
     """Quarterly frame: panel Y/Y growth (raw and corrected) next to reported KPI growth."""
-    m = survivorship.correct(panel.monthly_by_city(), method)
+    m = survivorship.correct(panel.monthly_by_city(), method, curve)
     q_raw = panel.quarterly(m, "reviews")
     q_adj = panel.quarterly(m, "reviews_adj")
     f = pd.DataFrame({"panel_raw": panel.yoy_log(q_raw), "panel": panel.yoy_log(q_adj),
                       "panel_level": q_adj})
     f.loc[f.index > pd.Period(LAST_FULL_QUARTER), ["panel_raw", "panel", "panel_level"]] = np.nan
-    return f.join(kpis.growth(), how="right")
+    out = f.join(kpis.growth(), how="right")
+    out.attrs["survivorship"] = method
+    return out
 
 
 def _fit(y, x, spec):

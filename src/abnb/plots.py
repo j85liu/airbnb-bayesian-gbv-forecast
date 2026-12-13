@@ -45,30 +45,71 @@ def save(fig, name):
     return path
 
 
+def _spread(ys, min_gap):
+    """Push label positions apart vertically so that neighbours are at least min_gap apart."""
+    order = np.argsort(ys)
+    out = np.array(ys, dtype=float)
+    for i in range(1, len(order)):
+        prev, cur = order[i - 1], order[i]
+        out[cur] = max(out[cur], out[prev] + min_gap)
+    return out
+
+
 def naive_vs_reported(f: pd.DataFrame, corrected: bool = False):
-    """Fig 1: panel Y/Y growth vs reported growth (the core problem)."""
+    """Fig 1: panel Y/Y growth vs reported growth (the core problem, and the correction)."""
     d = f.loc["2023Q1":]
     x = np.arange(len(d))
     fig, ax = plt.subplots(figsize=(7.5, 4))
-    series = [("panel_raw", "Review panel, raw (11 cities)", C["orange"], 0),
-              ("revenue_x", "Revenue ex-FX (reported)", C["blue"], 7),
-              ("nights", "Nights booked (reported)", C["aqua"], -7)]
+    series = [("panel_raw", "Review panel, raw (11 cities)", C["orange"]),
+              ("revenue_x", "Revenue ex-FX (reported)", C["blue"]),
+              ("nights", "Nights booked (reported)", C["aqua"])]
     if corrected:
-        series.insert(1, ("panel", "Review panel, survivorship-corrected", C["violet"], 0))
-    for col, label, color, dy in series:
+        series.insert(1, ("panel", "Review panel, survivorship-corrected", C["violet"]))
+    ends = []
+    for col, label, color in series:
         y = np.exp(d[col]) - 1
         ax.plot(x, y, color=color)
         last = y.last_valid_index()
-        _end_label(ax, x[d.index.get_loc(last)], y[last], label, color, dy)
+        xe, ye = x[d.index.get_loc(last)], y[last]
+        ax.plot([xe], [ye], "o", ms=5, color=color, mec="white", mew=1.5)
+        ends.append((xe, ye, label))
+    label_y = _spread([e[1] for e in ends], 0.03)
+    for (xe, ye, label), ly in zip(ends, label_y):
+        ax.annotate(label, (xe, ye), xytext=(len(d) - 0.4, ly), va="center", fontsize=9,
+                    color=C["ink"], arrowprops=dict(arrowstyle="-", color=C["grid"], lw=0.8))
     ax.set_xticks(x[::2], _qlabels(d.index)[::2])
     _pct(ax)
     ax.set_ylim(bottom=0)
-    ax.set_xlim(-0.5, len(d) + 4.5)
-    ax.set_title("The raw review panel grows 2-3x faster than Airbnb", pad=10)
+    ax.set_xlim(-0.5, len(d) + 5.5)
+    title = ("Correcting for delisted listings closes most of the gap" if corrected
+             else "The raw review panel grows 2-3x faster than Airbnb")
+    ax.set_title(title, pad=10)
     ax.set_ylabel("Y/Y growth")
     ax.text(0, -0.17, "Quarterly Y/Y growth. Panel: Inside Airbnb reviews, 11 cities ex-NYC, Sep 2026 "
             "snapshots; Q3'26 omitted (incomplete).", transform=ax.transAxes, fontsize=8, color=C["ink2"])
     return save(fig, "fig1_panel_vs_reported" + ("_corrected" if corrected else ""))
+
+
+def hazard(curve, lo, hi):
+    """Fig: survival of a review by age, pooled and single-city range, and the Y/Y bias."""
+    ages = np.linspace(0, 48, 200)
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(10, 3.6))
+    ax.fill_between(ages, lo.survival(ages), hi.survival(ages), color=C["blue"], alpha=0.15, lw=0)
+    ax.plot(ages, curve.survival(ages), color=C["blue"])
+    ax.text(47, lo.survival(47), "Lisbon", fontsize=8, ha="right", va="bottom", color=C["ink2"])
+    ax.text(47, hi.survival(47), "London", fontsize=8, ha="right", va="top", color=C["ink2"])
+    ax.text(30, curve.survival(30) + 0.02, "Pooled (Lisbon, London, LA)", fontsize=8.5, color=C["ink"])
+    _pct(ax)
+    ax.set_xlabel("Review age at snapshot (months)")
+    ax.set_title("Share of reviews still visible, by age", pad=10)
+    q = np.arange(2, 44, 3) + 1.5
+    ax2.bar(q, curve.yoy_bias(q), width=2.4, color=C["blue"])
+    ax2.yaxis.set_major_locator(matplotlib.ticker.MultipleLocator(0.05))
+    _pct(ax2, decimals=0)
+    ax2.set_xlabel("Quarter's age at snapshot (months)")
+    ax2.set_title("Upward bias in that quarter's Y/Y growth", pad=10)
+    ax2.grid(axis="x", visible=False)
+    return save(fig, "fig_survival")
 
 
 def cohorts(cq: pd.DataFrame):
@@ -193,7 +234,7 @@ LABELS = {
     "stays_phi": "Persistence of nights growth (phi)", "adr_process_sd": "ADR drift speed",
     "stays_process_sd": "Nights-growth drift speed", "q4_26_revenue_mean_mm": "Q4'26 revenue ($mm)",
     "panel_drift_process_sd": "Panel drift speed", "rho_nights_adr": "Corr(nights, ADR)",
-    "use_panel": "Use review panel", "survivorship": "Survivorship correction",
+    "use_panel": "Use review panel", "survivorship": "Survival curve (city range)",
 }
 
 

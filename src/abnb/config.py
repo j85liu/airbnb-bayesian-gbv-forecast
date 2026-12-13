@@ -32,7 +32,19 @@ SNAPSHOT_DATE = "2026-09-17"  # median scrape date of the current snapshots
 # --- Survivorship (see survivorship.py) ------------------------------------------------------
 # "B": no explicit correction; a constant delisting hazard is absorbed by the calibrated drift.
 # "A": age-dependent survival curve measured from archived snapshots.
-SURVIVORSHIP_METHOD = "B"
+SURVIVORSHIP_METHOD = "A"
+# Scrape date of each city's current (Sep 2026) snapshot: review ages are measured from it.
+CURRENT_SNAPSHOT = {
+    "london": "2026-09-17", "paris": "2026-09-16", "rome": "2026-09-17", "madrid": "2026-09-17",
+    "lisbon": "2026-09-19", "los-angeles": "2026-09-14", "san-francisco": "2026-09-14",
+    "new-york-city": "2026-09-14", "toronto": "2026-09-16", "mexico-city": "2026-09-23",
+    "sydney": "2026-09-16", "tokyo": "2026-09-25",
+}
+# Hazard is piecewise constant in review age (months): [0,6), [6,12), [12,24), [24,48), 48+.
+HAZARD_AGE_EDGES = (0, 6, 12, 24, 48)
+SURVIVAL_FIT_CITIES = ["lisbon", "london", "los-angeles"]
+# Sensitivity range: the flattest and steepest single-city curves.
+SURVIVAL_RANGE_CITIES = {"low": ["lisbon"], "high": ["london"]}
 # Archived (city, snapshot) pairs excluded from the survival fit, with the reason.
 ARCHIVE_EXCLUDE = {
     ("london", "2026-03-21"): "partial scrape: old-year counts 4-47% below neighbouring snapshots",
@@ -74,7 +86,11 @@ class Assumptions:
     # (under method B) survivorship. It follows a random walk.
     panel_drift_process_sd: float = 0.015
     panel_obs_sd: float = 0.03
-    panel_drift_prior_mean: float = 0.15  # raw gap 2023-25 is 10-25pp; broad prior below
+    # Prior on the drift: centred on 0 after the Option A correction (the correction is meant
+    # to remove the gap); under Option B the raw gap is 15-30pp, so centre it at 0.15.
+    # Broad either way (sd 10pp): reported data pins down stays growth, and the drift is
+    # learned from the gap within a few quarters.
+    panel_drift_prior_mean: float | None = None  # None = by method: A -> 0.0, B -> 0.15
     panel_drift_prior_sd: float = 0.10
     stays_prior_mean: float = 0.10
     stays_prior_sd: float = 0.05

@@ -10,8 +10,8 @@ from dataclasses import asdict, replace
 import numpy as np
 import pandas as pd
 
-from abnb import calibration, kpis, montecarlo, panel, plots, sensitivity
-from abnb.config import OUTPUTS, Assumptions, SURVIVORSHIP_METHOD
+from abnb import calibration, kpis, montecarlo, panel, plots, sensitivity, survivorship
+from abnb.config import OUTPUTS, SURVIVAL_RANGE_CITIES, SURVIVORSHIP_METHOD, Assumptions
 
 
 def main():
@@ -48,13 +48,24 @@ def main():
     drivers.to_csv(tables / "drivers.csv")
     d.filters["stays"].mean.to_csv(tables / "stays_filter.csv")
 
-    # 4. Sensitivity
+    # 4. Sensitivity (for Option A, also swing the survival curve: flattest vs steepest city)
     vd = sensitivity.variance_decomposition(sim)
-    tor = sensitivity.tornado(f, a)
+    alt = {}
+    if args.survivorship == "A":
+        curve = survivorship.fit_hazard()
+        curve.table().to_csv(tables / "hazard_curve.csv", index=False)
+        lo, hi = (survivorship.fit_hazard(tuple(SURVIVAL_RANGE_CITIES[k])) for k in ("low", "high"))
+        alt["survivorship"] = (calibration.frame("A", lo), calibration.frame("A", hi),
+                               "Lisbon curve", "London curve")
+        print(curve.table().round(4).to_string(index=False))
+    tor = sensitivity.tornado(f, a, alt_frames=alt)
     tor.to_csv(tables / "tornado.csv", index=False)
 
     # 5. Charts
-    plots.naive_vs_reported(f, corrected=args.survivorship == "A")
+    plots.naive_vs_reported(f)
+    if args.survivorship == "A":
+        plots.naive_vs_reported(f, corrected=True)
+        plots.hazard(survivorship.fit_hazard(), lo, hi)
     if not args.skip_cohorts:
         plots.cohorts(panel.cohort_reviews())
     plots.oos(oos_all["revenue_x"], "panel vs reported revenue growth ex-FX")
