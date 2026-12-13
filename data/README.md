@@ -37,3 +37,19 @@ uv run python scripts/export_kpis.py path/to/ABNB_KPIs_Q1-23_to_Q3-26.xlsx
 ```
 
 Q4'26 guidance comes from the Q3'26 letter and is set in [`src/abnb/config.py`](../src/abnb/config.py). The FY2027 consensus is a **placeholder**; set your own with `--consensus` or in the config.
+
+## Revenue guidance vs actual
+
+`guidance.csv` is tracked in git. It holds one row per quarter, Q4'22 to Q4'26:
+
+- **Guidance:** the revenue range and guided Y/Y growth from the *previous* quarter's shareholder letter (Exhibit 99.1 to the Form 8-K, SEC EDGAR).
+- **Actual:** the revenue the company then reported.
+- **Source text:** the letter's URL, and the exact sentence each figure was parsed from.
+
+Rebuild it with:
+
+```bash
+uv run python scripts/build_guidance.py   # caches the letters in data/raw/sec/
+```
+
+**Q4'26 consensus is a required, user-verified input** (`consensus_status = verify`). I couldn't find a dated consensus from a free source published after the Nov 5, 2026 guidance. The candidates I found, neither verified, are about $3.16bn (pre-guidance) and $3.226bn (a free estimates page, early Dec 2026). Set the value you trust in `src/abnb/config.py`.
