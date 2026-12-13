@@ -19,7 +19,12 @@ ALL_CITIES = ["london", "paris", "rome", "madrid", "lisbon", "los-angeles", "san
 # NYC is excluded: Local Law 18 (Sep 2023) required host registration and removed most
 # short-term listings, a regulatory structural break unrelated to Airbnb's global demand.
 # It stays in the data as a worked example of panel bias (see the notebook).
-PANEL_CITIES = [c for c in ALL_CITIES if c != "new-york-city"]
+NAIVE_CITIES = [c for c in ALL_CITIES if c != "new-york-city"]  # the "raw panel" (11 cities)
+# Base panel also drops Tokyo: archived snapshots show its coverage expanding (reviews for
+# PAST months appear in later snapshots, i.e. newly captured listings, not new stays), and
+# its corrected growth of +100-127% Y/Y in Q4'25-Q2'26 would otherwise drive the whole
+# panel. The 11-city panel is kept as a sensitivity.
+PANEL_CITIES = [c for c in NAIVE_CITIES if c != "tokyo"]
 REGION = {"london": "EMEA", "paris": "EMEA", "rome": "EMEA", "madrid": "EMEA", "lisbon": "EMEA",
           "los-angeles": "NA", "san-francisco": "NA", "new-york-city": "NA", "toronto": "NA",
           "mexico-city": "LatAm", "sydney": "APAC", "tokyo": "APAC"}

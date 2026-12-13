@@ -24,14 +24,18 @@ import pandas as pd
 import statsmodels.api as sm
 
 from . import kpis, panel, survivorship
-from .config import LAST_FULL_QUARTER, SURVIVORSHIP_METHOD
+from .config import LAST_FULL_QUARTER, NAIVE_CITIES, PANEL_CITIES, SURVIVORSHIP_METHOD
 
 
-def frame(method: str = SURVIVORSHIP_METHOD, curve=None) -> pd.DataFrame:
-    """Quarterly frame: panel Y/Y growth (raw and corrected) next to reported KPI growth."""
+def frame(method: str = SURVIVORSHIP_METHOD, curve=None, cities=PANEL_CITIES) -> pd.DataFrame:
+    """Quarterly frame: panel Y/Y growth next to reported KPI growth.
+
+    panel_raw is the naive signal (11 cities ex-NYC, uncorrected); panel is the corrected
+    signal for `cities` (base: also ex-Tokyo, see config.PANEL_CITIES).
+    """
     m = survivorship.correct(panel.monthly_by_city(), method, curve)
-    q_raw = panel.quarterly(m, "reviews")
-    q_adj = panel.quarterly(m, "reviews_adj")
+    q_raw = panel.quarterly(m, "reviews", NAIVE_CITIES)
+    q_adj = panel.quarterly(m, "reviews_adj", cities)
     f = pd.DataFrame({"panel_raw": panel.yoy_log(q_raw), "panel": panel.yoy_log(q_adj),
                       "panel_level": q_adj})
     f.loc[f.index > pd.Period(LAST_FULL_QUARTER), ["panel_raw", "panel", "panel_level"]] = np.nan

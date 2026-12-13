@@ -64,7 +64,7 @@ def naive_vs_reported(f: pd.DataFrame, corrected: bool = False):
               ("revenue_x", "Revenue ex-FX (reported)", C["blue"]),
               ("nights", "Nights booked (reported)", C["aqua"])]
     if corrected:
-        series.insert(1, ("panel", "Review panel, survivorship-corrected", C["violet"]))
+        series.insert(1, ("panel", "Review panel, corrected (10 cities ex-Tokyo)", C["violet"]))
     ends = []
     for col, label, color in series:
         y = np.exp(d[col]) - 1
@@ -81,7 +81,7 @@ def naive_vs_reported(f: pd.DataFrame, corrected: bool = False):
     _pct(ax)
     ax.set_ylim(bottom=0)
     ax.set_xlim(-0.5, len(d) + 5.5)
-    title = ("Correcting for delisted listings closes most of the gap" if corrected
+    title = ("Correcting for delisted listings (and dropping Tokyo) closes the gap" if corrected
              else "The raw review panel grows 2-3x faster than Airbnb")
     ax.set_title(title, pad=10)
     ax.set_ylabel("Y/Y growth")
@@ -235,6 +235,7 @@ LABELS = {
     "stays_process_sd": "Nights-growth drift speed", "q4_26_revenue_mean_mm": "Q4'26 revenue ($mm)",
     "panel_drift_process_sd": "Panel drift speed", "rho_nights_adr": "Corr(nights, ADR)",
     "use_panel": "Use review panel", "survivorship": "Survival curve (city range)",
+    "panel_cities": "Panel cities",
 }
 
 

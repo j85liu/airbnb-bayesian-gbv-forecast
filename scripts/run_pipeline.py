@@ -11,7 +11,8 @@ import numpy as np
 import pandas as pd
 
 from abnb import calibration, kpis, montecarlo, panel, plots, sensitivity, survivorship
-from abnb.config import OUTPUTS, SURVIVAL_RANGE_CITIES, SURVIVORSHIP_METHOD, Assumptions
+from abnb.config import (NAIVE_CITIES, OUTPUTS, SURVIVAL_RANGE_CITIES, SURVIVORSHIP_METHOD,
+                         Assumptions)
 
 
 def main():
@@ -50,7 +51,8 @@ def main():
 
     # 4. Sensitivity (for Option A, also swing the survival curve: flattest vs steepest city)
     vd = sensitivity.variance_decomposition(sim)
-    alt = {}
+    alt = {"panel_cities": (calibration.frame(args.survivorship, cities=NAIVE_CITIES), f,
+                            "11 cities (with Tokyo)", "10 cities (base)")}
     if args.survivorship == "A":
         curve = survivorship.fit_hazard()
         curve.table().to_csv(tables / "hazard_curve.csv", index=False)

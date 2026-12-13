@@ -13,7 +13,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 
-from .config import DATA, PANEL_CITIES
+from .config import DATA, NAIVE_CITIES, PANEL_CITIES
 
 REVIEWS = str(DATA / "reviews.parquet")
 
@@ -38,7 +38,7 @@ def yoy_log(s: pd.Series) -> pd.Series:
     return np.log(s).diff(4)
 
 
-def cohort_reviews(cities=PANEL_CITIES) -> pd.DataFrame:
+def cohort_reviews(cities=NAIVE_CITIES) -> pd.DataFrame:
     """Reviews by quarter and by listing cohort (year of the listing's first review).
 
     In a single snapshot every cohort is made only of listings that SURVIVED to Sep 2026,
